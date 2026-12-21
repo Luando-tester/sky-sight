@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sky Sight — Flick &amp; Recall</title>
+<meta name="description" content="90-second booth mini game: flick-aim + utility-position recall. Offline, local leaderboard, auto-reset.">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<header><h1>SKY SIGHT</h1><span>Flick &amp; Recall · 90-second booth game</span>
+<div id="hud"><b id="phase">READY</b><b id="timer">90</b><b id="score">0</b></div></header>
+<main>
+<section id="board" aria-label="game board">
+  <div id="overlay">
+    <h2 id="ovTitle">Think you have pro reflexes?</h2>
+    <p id="ovText"><b>Round 1 — Flick (45s):</b> tap the round targets fast. Avoid the X decoys.<br>
+    <b>Round 2 — Recall (45s):</b> memorise the utility spots, then tap where they were.</p>
+    <button id="startBtn">▶ START — 90 SECONDS</button>
+    <p class="hint">Mouse, touch, or Space to start · works fully offline</p>
+  </div>
+  <div id="mapArt" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+</section>
+<aside>
+  <h2>🏆 Booth leaderboard</h2><ol id="boardList"></ol>
+  <div id="result" hidden>
+    <h2 id="rank"></h2><p id="stats"></p>
+    <label>Your 3-letter tag <input id="initials" maxlength="3" value="AAA" autocomplete="off"></label>
+    <button id="saveBtn">Save score</button>
+    <p class="hint">Auto-resets for the next player in <b id="resetIn">10</b>s</p>
+  </div>
+  <p class="hint">Original assets. Built for event booths: one tap to start, clean reset between players, no Wi-Fi needed.</p>
+</aside>
+</main>
+<script src="logic.js"></script><script src="game.js"></script>
+</body></html>
