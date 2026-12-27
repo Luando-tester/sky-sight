@@ -26,3 +26,5 @@ What AI did: research, scaffolding, code drafts, test drafts, copy drafts.
 What I did: concept approval, rules/eligibility decisions, QA verification,
 final submission. Estimated build time saved: days of boilerplate; the QA
 checks were not skipped to save time.
+
+27/12/2026 Kiro CLI review/polish round added recall anti-spam guess budget, corrupted-leaderboard safety and booth state hygiene; unit tests grew 9 to 32 and pass; WebStorm/Junie session remains entrant own, no fabricated .idea/.junie.
