@@ -16,7 +16,7 @@ button:hover{background:#ffc14d}.hint{opacity:.75;font-size:14px}
 .marker{position:absolute;width:44px;height:44px;transform:translate(-50%,-50%);border-radius:50%;background:#22c55e;border:3px solid #fff;color:#052e16;font-weight:900;display:grid;place-items:center;z-index:3}
 .marker.found{background:#5fd4ff}.flash{position:absolute;transform:translate(-50%,-50%);font-weight:900;z-index:4;pointer-events:none;animation:up .7s forwards}
 @keyframes up{to{transform:translate(-50%,-160%);opacity:0}}
-aside{background:#0b1d33;border-radius:18px;padding:16px}ol{padding-left:24px;line-height:1.9}
+aside{background:#0b1d33;border-radius:18px;padding:16px;display:flex;flex-direction:column}#result{order:-1}ol{padding-left:24px;line-height:1.9}
 input{width:80px;font-size:20px;text-transform:uppercase;padding:6px;border-radius:8px;border:1px solid #2b6ea8;background:#07111f;color:#fff}
 #result button{margin-top:10px;width:100%}
 .marker.missed{background:#f87171;color:#450a0a} button:focus-visible,input:focus-visible{outline:3px solid #5fd4ff;outline-offset:2px} @media (prefers-reduced-motion: reduce){.flash{animation:none}}

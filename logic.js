@@ -7,15 +7,38 @@
   const FLICK_SECONDS = 45, RECALL_SECONDS = 45;
 
   function flickPoints(reactionMs, streak) {
-    if (reactionMs < 0) return 0;
+    if (!isFinite(reactionMs) || reactionMs < 0) return 0;
     const base = reactionMs <= 250 ? 150 : reactionMs <= 450 ? 120 : reactionMs <= 700 ? 90 : reactionMs <= 1000 ? 60 : 30;
-    return base + Math.min(streak || 0, 10) * 5;
+    const s = isFinite(streak) ? Math.max(0, Math.min(streak, 10)) : 0;
+    return base + s * 5;
+  }
+  // A decoy is the only thing on screen when it spawns, so it must expire on
+  // its own: otherwise the player is forced to tap it (-75) or stall.
+  const DECOY_LIFETIME_MS = 900;
+  function decoyExpired(spawnedAt, now) {
+    return isFinite(spawnedAt) && isFinite(now) && now - spawnedAt >= DECOY_LIFETIME_MS;
+  }
+  // Deadline-based countdown: interval ticks drift/throttle, deadlines don't.
+  function remainingSeconds(deadlineMs, nowMs) {
+    if (!isFinite(deadlineMs) || !isFinite(nowMs)) return 0;
+    return Math.max(0, (deadlineMs - nowMs) / 1000);
+  }
+  // Keep a target's centre far enough from the board edge that the whole
+  // target stays visible (spawn margin alone clips top/bottom on 16/10).
+  function clampCenter(posPx, sizePx, boardPx) {
+    if (!isFinite(boardPx) || boardPx <= 0) return 0;
+    if (!isFinite(sizePx) || sizePx >= boardPx) return boardPx / 2;
+    const half = sizePx / 2;
+    const pos = isFinite(posPx) ? posPx : boardPx / 2;
+    return Math.max(half, Math.min(boardPx - half, pos));
   }
   const DECOY_PENALTY = -75, MISS_PENALTY = -15;
 
   function recallPoints(distance, radius) {
-    if (distance > radius) return 0;
-    const t = 1 - distance / radius;
+    if (!isFinite(distance) || !isFinite(radius) || radius <= 0) return 0;
+    const d = Math.max(0, distance);
+    if (d > radius) return 0;
+    const t = 1 - d / radius;
     return Math.round(60 + 140 * t);
   }
 
@@ -39,13 +62,14 @@
 
   // accuracy: clamp hits <= attempts, result max 100
   function accuracy(hits, attempts) {
-    if (!attempts) return 0;
-    const h = Math.min(hits, attempts);
+    if (!isFinite(attempts) || attempts <= 0) return 0;
+    const h = isFinite(hits) ? Math.max(0, Math.min(hits, attempts)) : 0;
     return Math.min(100, Math.round(1000 * h / attempts) / 10);
   }
 
   function avg(list) {
-    return list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0;
+    const xs = (Array.isArray(list) ? list : []).filter(isFinite);
+    return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0;
   }
 
   // sanitizeName: ?? means 0 -> '0'; strips non-alphanumeric; fallback 'AAA'.
@@ -58,7 +82,7 @@
   // sanitizeBoard: coerce raw into a valid sorted capped leaderboard array.
   function sanitizeBoard(raw, cap) {
     if (!Array.isArray(raw)) return [];
-    const limit = cap || 10;
+    const limit = isFinite(cap) && cap > 0 ? Math.floor(cap) : 10;
     return raw
       .map(e => {
         if (!e || typeof e !== 'object') return null;
@@ -74,13 +98,14 @@
   }
 
   function addLeaderboard(board, entry, cap) {
+    const e = entry && typeof entry === 'object' ? entry : {};
     const clean = {
-      name: sanitizeName(entry.name ?? undefined),
-      score: Math.max(0, Math.round(entry.score || 0)),
-      acc: entry.acc || 0,
-      date: entry.date || ''
+      name: sanitizeName(e.name ?? undefined),
+      score: Math.max(0, Math.round(Number(e.score) || 0)),
+      acc: e.acc || 0,
+      date: typeof e.date === 'string' ? e.date : ''
     };
-    return sanitizeBoard([...(board || []), clean], cap || 10);
+    return sanitizeBoard([...(Array.isArray(board) ? board : []), clean], cap);
   }
 
   // Recall label thresholds
@@ -99,7 +124,7 @@
 
   // parseSeconds: parse value, clamp to [5,120]; return fallback if not finite or absent.
   function parseSeconds(value, fallback) {
-    if (value === null || value === undefined || value === '') return fallback;
+    if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) return fallback;
     const n = Number(value);
     if (!isFinite(n)) return fallback;
     return Math.max(5, Math.min(120, n));
@@ -178,7 +203,8 @@
 
   return {
     FLICK_SECONDS, RECALL_SECONDS,
-    flickPoints, DECOY_PENALTY, MISS_PENALTY,
+    flickPoints, DECOY_PENALTY, MISS_PENALTY, DECOY_LIFETIME_MS, decoyExpired,
+    remainingSeconds, clampCenter,
     recallPoints, nearestMarker,
     boothRank, accuracy, avg,
     sanitizeBoard, addLeaderboard,

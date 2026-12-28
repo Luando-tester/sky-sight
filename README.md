@@ -9,7 +9,8 @@ hackathon, Category 3 — Event Mini Game. All assets original.
 ## How a booth run works (no tutorial needed)
 1. **Flick (45s)** — round targets appear; tap them as fast as you can.
    Faster reactions + streaks score more. `✕` decoys (shape-coded, not just
-   colour — colour-blind friendly) cost 75 pts; empty taps cost 15.
+   colour — colour-blind friendly) cost 75 pts if tapped, but vanish after
+   ~0.9s if ignored; empty taps cost 15.
 2. **Recall (45s)** — an abstract map shows 3–5 utility spots for 3 seconds,
    then hides them. Tap where they were; closer = more points (PERFECT/GOOD/CLOSE). You get spots+2 guesses per round — a miss costs 25 pts, and unfound spots are revealed, so spam-tapping does not work. Rounds repeat
    with more spots until time runs out.

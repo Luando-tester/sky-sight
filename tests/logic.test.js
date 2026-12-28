@@ -215,3 +215,48 @@ test('leaderboard !!! name sanitises to empty then AAA', () => {
   const b = L.addLeaderboard([], { name: '!!!', score: 100 });
   assert.strictEqual(b[0].name, 'AAA');
 });
+
+// --- 28/12 round: provable-bug regressions ---
+test('decoy expires on its own (not forced tap/stall)', () => {
+  assert.strictEqual(L.DECOY_LIFETIME_MS, 900);
+  assert.strictEqual(L.decoyExpired(1000, 1899), false);
+  assert.strictEqual(L.decoyExpired(1000, 1900), true);
+  assert.strictEqual(L.decoyExpired(NaN, 5000), false);
+});
+test('remainingSeconds is deadline-based and clamped', () => {
+  assert.strictEqual(L.remainingSeconds(46000, 1000), 45);
+  assert.strictEqual(L.remainingSeconds(1000, 46000), 0);
+  assert.strictEqual(L.remainingSeconds(NaN, 0), 0);
+});
+test('clampCenter keeps whole target inside board', () => {
+  // desktop 900x562, size 99, spawn centre y=45 would clip 4.5px
+  assert.strictEqual(L.clampCenter(45, 99, 562.5), 49.5);
+  assert.strictEqual(L.clampCenter(9999, 99, 900), 850.5);
+  assert.strictEqual(L.clampCenter(450, 99, 900), 450);
+  assert.strictEqual(L.clampCenter(10, 200, 100), 50);
+});
+test('flickPoints rejects NaN / negative streak', () => {
+  assert.strictEqual(L.flickPoints(NaN, 0), 0);
+  assert.strictEqual(L.flickPoints(Infinity, 0), 0);
+  assert.strictEqual(L.flickPoints(200, -5), 150);
+});
+test('recallPoints never exceeds max / NaN on bad radius', () => {
+  assert.strictEqual(L.recallPoints(-0.05, 0.09), 200);
+  assert.strictEqual(L.recallPoints(0, 0), 0);
+  assert.strictEqual(L.recallPoints(0.01, -0.09), 0);
+  assert.strictEqual(L.recallPoints(NaN, 0.09), 0);
+});
+test('accuracy/avg reject negative and non-finite', () => {
+  assert.strictEqual(L.accuracy(-1, 4), 0);
+  assert.strictEqual(L.accuracy(3, -4), 0);
+  assert.strictEqual(L.avg([100, NaN, 300]), 200);
+  assert.strictEqual(L.avg(null), 0);
+});
+test('leaderboard hostile inputs do not throw or drop entries', () => {
+  assert.strictEqual(L.sanitizeBoard([{name:'AAA',score:3},{name:'BBB',score:2}], -1).length, 2);
+  assert.strictEqual(L.addLeaderboard([], null)[0].name, 'AAA');
+  assert.strictEqual(L.addLeaderboard('nope', {name:'ZZZ', score:'500'})[0].score, 500);
+});
+test('parseSeconds whitespace falls back', () => {
+  assert.strictEqual(L.parseSeconds('  ', 45), 45);
+});

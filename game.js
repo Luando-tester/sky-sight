@@ -4,9 +4,9 @@ const $ = id => document.getElementById(id);
 const board = $('board'), overlay = $('overlay');
 const params = new URLSearchParams(location.search);
 const FLICK = L.parseSeconds(params.get('flick'), L.FLICK_SECONDS), RECALL = L.parseSeconds(params.get('recall'), L.RECALL_SECONDS);
-let state, tickTimer, resetTimer, roundToken = 0;
+let state, tickTimer, resetTimer, decoyTimer, roundToken = 0;
 
-function fresh() { return { phase: 'attract', score: 0, hits: 0, attempts: 0, reactions: [], streak: 0, difficulty: 0, target: null, spawnedAt: 0, markers: [], recallRound: 0, timeLeft: FLICK + RECALL, saved: false, guessesLeft: 0, phaseLabel: '' }; }
+function fresh() { return { phase: 'attract', score: 0, hits: 0, attempts: 0, reactions: [], streak: 0, difficulty: 0, target: null, spawnedAt: 0, markers: [], recallRound: 0, timeLeft: FLICK + RECALL, saved: false, guessesLeft: 0, phaseLabel: '', deadline: 0 }; }
 state = fresh();
 const rand = Math.random;
 
@@ -36,33 +36,44 @@ function renderBoard() {
   }
 }
 function hud() { $('phase').textContent = state.phaseLabel || state.phase.toUpperCase(); $('timer').textContent = Math.max(0, Math.ceil(state.timeLeft)); $('score').textContent = state.score; }
-function clearPlay() { board.querySelectorAll('.target,.decoy,.marker,.flash').forEach(e => e.remove()); }
+function clearPlay() { clearTimeout(decoyTimer); board.querySelectorAll('.target,.decoy,.marker,.flash').forEach(e => e.remove()); }
 function flash(x, y, text, color) {
   const f = document.createElement('div'); f.className = 'flash'; f.textContent = text; f.style.color = color;
   f.style.left = x * 100 + '%'; f.style.top = y * 100 + '%'; board.appendChild(f); setTimeout(() => f.remove(), 720);
 }
 function start() {
   clearInterval(resetTimer); state = fresh(); state.phase = 'flick'; state.timeLeft = FLICK;
+  state.deadline = performance.now() + FLICK * 1000;
   overlay.style.display = 'none'; $('startBtn').blur(); $('result').hidden = true; clearPlay(); spawn(); hud();
   clearInterval(tickTimer);
   tickTimer = setInterval(() => {
-    state.timeLeft -= 0.1;
+    state.timeLeft = L.remainingSeconds(state.deadline, performance.now());
     if (state.timeLeft <= 0) { state.phase === 'flick' ? startRecall() : finish(); }
     hud();
   }, 100);
 }
 function spawn() {
-  clearPlay();
+  clearTimeout(decoyTimer);
+  board.querySelectorAll('.target,.decoy').forEach(e => e.remove()); // keep .flash feedback visible
   const t = L.spawnTarget(rand, state.difficulty); state.target = t; state.spawnedAt = performance.now();
   const el = document.createElement('button');
   const size = Math.max(34, t.r * board.clientWidth * 2);
   el.className = t.decoy ? 'decoy' : 'target'; el.tabIndex = -1; el.textContent = t.decoy ? '✕' : '';
-  el.style.left = t.x * 100 + '%'; el.style.top = t.y * 100 + '%'; el.style.width = el.style.height = size + 'px';
+  el.style.left = L.clampCenter(t.x * board.clientWidth, size, board.clientWidth) + 'px';
+  el.style.top = L.clampCenter(t.y * board.clientHeight, size, board.clientHeight) + 'px';
+  el.style.width = el.style.height = size + 'px';
   el.setAttribute('aria-label', t.decoy ? 'decoy, do not tap' : 'target');
-  el.onclick = ev => { ev.stopPropagation(); el.blur(); hitTarget(t); };
+  // pointerdown (like miss/recall guesses), not click: reaction is measured at
+  // press, and a press-drag-release can't count a miss AND a hit.
+  el.onpointerdown = ev => { if (ev.button > 0) return; ev.stopPropagation(); el.blur(); hitTarget(t); };
+  el.onclick = ev => { ev.stopPropagation(); el.blur(); hitTarget(t); }; // keyboard/programmatic; stale guard in hitTarget
   board.appendChild(el);
+  if (t.decoy) decoyTimer = setTimeout(() => {
+    if (state.phase === 'flick' && state.target === t && L.decoyExpired(state.spawnedAt, performance.now())) spawn();
+  }, L.DECOY_LIFETIME_MS);
 }
 function hitTarget(t) {
+  if (state.phase !== 'flick' || t !== state.target) return; // stale element / double-fire
   state.attempts++;
   if (t.decoy) { state.score = Math.max(0, state.score + L.DECOY_PENALTY); state.streak = 0; flash(t.x, t.y, L.DECOY_PENALTY, '#fbbf24'); }
   else {
@@ -74,15 +85,19 @@ function hitTarget(t) {
   hud(); spawn();
 }
 board.addEventListener('pointerdown', ev => {
+  if (ev.button > 0) return; // right/middle click is not a guess
   if (state.phase === 'flick' && !ev.target.closest('.target,.decoy')) {
-    state.attempts++; state.streak = 0; state.score = Math.max(0, state.score + L.MISS_PENALTY); hud();
+    state.attempts++; state.streak = 0; state.score = Math.max(0, state.score + L.MISS_PENALTY);
+    const r = board.getBoundingClientRect();
+    flash((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height, L.MISS_PENALTY, '#f87171');
+    hud();
   } else if (state.phase === 'recall-guess') {
     const r = board.getBoundingClientRect();
     guess((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height);
   }
 });
 function startRecall() {
-  state.phase = 'recall'; state.timeLeft = RECALL; clearPlay(); hud(); recallRound();
+  state.phase = 'recall'; state.timeLeft = RECALL; state.deadline = performance.now() + RECALL * 1000; clearPlay(); hud(); recallRound();
 }
 function recallRound() {
   if (state.phase !== 'recall' && state.phase !== 'recall-guess') return;
